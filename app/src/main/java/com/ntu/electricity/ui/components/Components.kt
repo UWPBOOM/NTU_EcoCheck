@@ -10,9 +10,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun ActionIcon(image: ImageVector, label: String, onClick: () -> Unit) {
+fun ActionIcon(image: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FilledTonalIconButton(
         onClick = onClick,
+        modifier = modifier,
         shapes = IconButtonDefaults.shapes(),
         colors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -27,11 +28,13 @@ fun ActionRow(
     count: Int,
     title: String,
     icon: ImageVector,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     onClick: () -> Unit
 ) {
     SegmentedListItem(
         onClick = onClick,
+        modifier = modifier,
         shapes = ListItemDefaults.segmentedShapes(index, count),
         leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = { Icon(Icons.Rounded.ChevronRight, null, Modifier.size(21.dp)) },
@@ -39,17 +42,4 @@ fun ActionRow(
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         contentPadding = PaddingValues(horizontal = 21.dp, vertical = 16.dp)
     ) { Text(title, style = MaterialTheme.typography.titleSmall) }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AppSheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        containerColor = MaterialTheme.colorScheme.surface,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        ),
-        content = content
-    )
 }

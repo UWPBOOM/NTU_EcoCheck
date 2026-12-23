@@ -1,5 +1,9 @@
 package com.ntu.electricity.ui.screens
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -68,33 +72,16 @@ fun HistoryScreen(
                 }
             }
         }
-        if (displayed.isEmpty()) {
-            Column(
-                Modifier.fillMaxSize().padding(bottom = 84.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    Modifier.size(100.dp).background(colors.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.History, null, Modifier.size(46.dp), tint = colors.onSecondaryContainer)
-                }
-                Spacer(Modifier.height(24.dp))
-                Text(if (onlyCurrent) "这间宿舍还没有记录" else "还没有查询记录", style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(8.dp))
-                Text("成功查询的电量会保存在本机", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            }
-        } else {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(
-                Modifier.fillMaxWidth().weight(1f),
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp, top = 5.dp),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
             ) {
                 displayed.forEach { (date, records) ->
                     item(key = "date-" + date) {
                         Text(
-                            dateLabel(date), Modifier.padding(start = 4.dp, top = 18.dp, bottom = 9.dp),
+                            dateLabel(date), Modifier.animateItem().padding(start = 4.dp, top = 18.dp, bottom = 9.dp),
                             style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant
                         )
                     }
@@ -107,6 +94,7 @@ fun HistoryScreen(
                             )
                         }
                         SegmentedListItem(
+                            modifier = Modifier.animateItem(),
                             shapes = ListItemDefaults.segmentedShapes(index, records.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = colors.surfaceContainerLow),
                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
@@ -121,6 +109,31 @@ fun HistoryScreen(
                             }
                         }
                     }
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = displayed.isEmpty(),
+                enter = fadeIn() + scaleIn(initialScale = .94f),
+                exit = fadeOut() + scaleOut(targetScale = .96f)
+            ) {
+                Column(
+                    Modifier.fillMaxSize().padding(bottom = 84.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        Modifier.size(100.dp).background(colors.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.History, null, Modifier.size(46.dp), tint = colors.onSecondaryContainer)
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text(
+                        if (onlyCurrent && history.isNotEmpty()) "这间宿舍还没有记录" else "还没有查询记录",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("成功查询的电量会保存在本机", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
         }

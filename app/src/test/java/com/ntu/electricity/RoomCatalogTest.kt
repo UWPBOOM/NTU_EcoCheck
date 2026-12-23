@@ -1,6 +1,8 @@
 package com.ntu.electricity
 
 import com.ntu.electricity.data.local.entity.QueryHistoryEntity
+import com.ntu.electricity.data.model.BuildingData
+import com.ntu.electricity.data.model.CampusData
 import com.ntu.electricity.data.model.Dormitory
 import com.ntu.electricity.data.model.QueryTarget
 import com.ntu.electricity.data.model.RoomCatalog
@@ -21,6 +23,21 @@ class RoomCatalogTest {
         assertTrue(catalog.rooms("", "").isEmpty())
         val buildings = catalog.buildings("啬园校区")
         assertTrue(buildings.indexOf("2号楼") < buildings.indexOf("10号楼"))
+    }
+
+    @Test
+    fun pickerListsKeepNumericOrderAndStayIndependentAcrossCampuses() {
+        fun campus(id: String, vararg names: String) = CampusData(
+            id, mapOf("3号楼" to BuildingData("3", names.associateWith { it }))
+        )
+        val rooms = RoomCatalog(mapOf(
+            "甲" to campus("1", "值班室", "10", "青教2号", "2", "1-3层走廊灯"),
+            "乙" to campus("2", "3201", "3101")
+        ))
+        assertEquals(listOf("1-3层走廊灯", "2", "青教2号", "10", "值班室"), rooms.rooms("甲", "3号楼"))
+        assertEquals(listOf("3101", "3201"), rooms.rooms("乙", "3号楼"))
+        assertTrue(rooms.rooms("乙", "2号楼").isEmpty())
+        assertTrue(rooms.buildings("丙").isEmpty())
     }
 
     @Test

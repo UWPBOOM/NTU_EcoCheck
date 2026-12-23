@@ -16,6 +16,9 @@ if not "%~1"=="" (
 call "%~dp0gradlew.bat" --max-workers 4 :app:testDebugUnitTest :app:assemblePreview
 if errorlevel 1 exit /b 1
 if not exist "%~dp0dist" mkdir "%~dp0dist"
-copy /y "%~dp0app\build\outputs\apk\preview\app-preview.apk" "%~dp0dist\NTU-EcoCheck-2.0.1-preview.apk" >nul
+set "VER="
+for /f "tokens=2 delims=:, " %%V in ('findstr /c:"versionName" "app\build\outputs\apk\preview\output-metadata.json"') do set "VER=%%~V"
+if not defined VER exit /b 1
+copy /y "%~dp0app\build\outputs\apk\preview\app-preview.apk" "%~dp0dist\NTU-EcoCheck-%VER%.apk" >nul
 if errorlevel 1 exit /b 1
 echo APK saved in "%~dp0dist".

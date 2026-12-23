@@ -24,11 +24,12 @@ import com.ntu.electricity.viewmodel.HomeState
 @Composable
 fun HomeScreen(
     state: HomeState,
-    onPick: (PickerStep) -> Unit,
+    onPick: () -> Unit,
     onQuery: () -> Unit,
     onReload: () -> Unit,
     onHistory: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    anchors: HomeAnchors = remember { HomeAnchors() }
 ) {
     val dorm = state.selected?.dormitory
     val readings = remember(state.history, dorm) {
@@ -51,8 +52,8 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text("宿舍电量", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
-                ActionIcon(Icons.Rounded.History, "查询记录", onHistory)
-                ActionIcon(Icons.Outlined.Settings, "设置", onSettings)
+                ActionIcon(Icons.Rounded.History, "查询记录", Modifier.origin(anchors.history), onHistory)
+                ActionIcon(Icons.Outlined.Settings, "设置", Modifier.origin(anchors.settings), onSettings)
             }
             Spacer(Modifier.height(if (hasTrend) 20.dp else 30.dp))
             EnergyDial(readings.firstOrNull(), dorm != null, Modifier.width(dialSize))
@@ -71,7 +72,7 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant
                     )
                     Spacer(Modifier.height(25.dp))
-                    QueryButton("选择宿舍", choose = true) { onPick(PickerStep.CAMPUS) }
+                    QueryButton("选择宿舍", choose = true, modifier = Modifier.origin(anchors.choose), onClick = onPick)
                     Spacer(Modifier.height(24.dp))
                     PortalLink { openWebsite(context, PortalPolicy.BROWSER) }
                 }
@@ -81,8 +82,8 @@ fun HomeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                         ActionRow(
                             0, 2, dorm.building + " · " + dorm.room, Icons.Outlined.Apartment,
-                            subtitle = dorm.campus
-                        ) { onPick(PickerStep.ROOM) }
+                            subtitle = dorm.campus, modifier = Modifier.origin(anchors.room), onClick = onPick
+                        )
                         ActionRow(1, 2, "学校缴费平台", Icons.AutoMirrored.Outlined.OpenInNew) {
                             openWebsite(context, PortalPolicy.BROWSER)
                         }
@@ -107,11 +108,11 @@ private fun PortalLink(onClick: () -> Unit) {
 }
 
 @Composable
-private fun QueryButton(label: String, choose: Boolean, onClick: () -> Unit) {
+private fun QueryButton(label: String, choose: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val height = 64.dp
     Button(
         onClick = onClick, shapes = ButtonDefaults.shapesFor(height),
-        modifier = Modifier.fillMaxWidth().heightIn(min = height),
+        modifier = modifier.fillMaxWidth().heightIn(min = height),
         contentPadding = ButtonDefaults.contentPaddingFor(height)
     ) {
         Icon(if (choose) Icons.Outlined.Apartment else Icons.Rounded.Refresh, null, Modifier.size(24.dp))

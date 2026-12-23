@@ -2,8 +2,10 @@
 
 package com.ntu.electricity.ui.components
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -38,8 +40,10 @@ fun EnergyDial(latest: QueryHistoryEntity?, hasRoom: Boolean, modifier: Modifier
     val colors = MaterialTheme.colorScheme
     val reveal = remember { Animatable(0f) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    LaunchedEffect(latest?.id, hasRoom) {
-        reveal.snapTo(0f)
+    val tint by animateFloatAsState(
+        if (hasRoom) 1f else 0f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "仪表盘配色"
+    )
+    LaunchedEffect(Unit) {
         reveal.animateTo(1f, spec)
     }
     val date = latest?.let {
@@ -62,8 +66,8 @@ fun EnergyDial(latest: QueryHistoryEntity?, hasRoom: Boolean, modifier: Modifier
             val radius = size.minDimension * .49f
             val progress = reveal.value
             val lineWidth = radius * .023f
-            val fill = if (hasRoom) colors.secondaryContainer else colors.primaryContainer
-            val strokes = if (hasRoom) colors.primary else colors.onPrimaryContainer
+            val fill = lerp(colors.primaryContainer, colors.secondaryContainer, tint)
+            val strokes = lerp(colors.onPrimaryContainer, colors.primary, tint)
             drawCircle(fill, radius * .85f)
             repeat(84) { i ->
                 val phase = i / 84f
@@ -78,57 +82,67 @@ fun EnergyDial(latest: QueryHistoryEntity?, hasRoom: Boolean, modifier: Modifier
                 }
             }
         }
-        if (!hasRoom) {
-            Box(
-                Modifier.size(side * .55f).rotate(-10f)
-                    .background(colors.onPrimaryContainer, MaterialShapes.Cookie12Sided.toShape()),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.Bolt, null, Modifier.size(side * .38f).rotate(10f),
-                    tint = colors.primaryContainer
-                )
-            }
-        } else if (latest == null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.size(side * .32f)
-                        .background(colors.primaryContainer, MaterialShapes.Cookie12Sided.toShape()),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.Bolt, null, Modifier.size(side * .22f),
-                        tint = colors.onPrimaryContainer
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("等待首次查询", style = MaterialTheme.typography.titleSmall, color = colors.onSecondaryContainer)
-            }
-        } else {
-            val amount = latest.electricity
-            val textSize = (302f / amount.length.coerceAtLeast(4)).coerceIn(19f, 72f) * stretch
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text("剩余电量", style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer)
-                AnimatedContent(amount, label = "电量") { value ->
-                    Row(Modifier.widthIn(max = side * .77f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            value, Modifier.weight(1f, fill = false).alignByBaseline(),
-                            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = textSize.coerceAtLeast(9f).sp),
-                            letterSpacing = (-.036f).em, lineHeight = 1.12.em,
-                            fontWeight = FontWeight.Medium, color = colors.onSurface, maxLines = 1
+        AnimatedContent(
+            targetState = latest,
+            contentKey = { it != null },
+            contentAlignment = Alignment.Center,
+            transitionSpec = {
+                val enter = fadeIn(tween(210, 70)) + scaleIn(tween(320, 55, Emphasized), initialScale = .88f)
+                val exit = fadeOut(tween(110)) + scaleOut(tween(160), targetScale = .92f)
+                (enter togetherWith exit).using(null)
+            },
+            label = "显示读数"
+        ) { reading ->
+            if (reading == null) {
+                val position by animateFloatAsState(if (hasRoom) 1f else 0f, spec, label = "首次选房")
+                val angle = 10f * (1f - position)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(side * (.55f - .23f * position)).rotate(-angle)
+                            .background(
+                                lerp(colors.onPrimaryContainer, colors.primaryContainer, tint),
+                                MaterialShapes.Cookie12Sided.toShape()
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.Bolt, null, Modifier.fillMaxSize(.69f).rotate(angle),
+                            tint = lerp(colors.primaryContainer, colors.onPrimaryContainer, tint)
                         )
-                        Text("度", Modifier.alignByBaseline().padding(start = 5.dp), style = MaterialTheme.typography.titleMedium)
+                    }
+                    AnimatedVisibility(visible = hasRoom, enter = expandVertically() + fadeIn()) {
+                        Text(
+                            "等待首次查询", Modifier.padding(top = 12.dp),
+                            style = MaterialTheme.typography.titleSmall, color = colors.onSecondaryContainer
+                        )
                     }
                 }
-                Text(
-                    date.orEmpty(), Modifier.widthIn(max = side * .63f),
-                    maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
+            } else {
+                val amount = reading.electricity
+                val textSize = (302f / amount.length.coerceAtLeast(4)).coerceIn(19f, 72f) * stretch
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("剩余电量", style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer)
+                    AnimatedContent(amount, label = "电量") { value ->
+                        Row(Modifier.widthIn(max = side * .77f), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                value, Modifier.weight(1f, fill = false).alignByBaseline(),
+                                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = textSize.coerceAtLeast(9f).sp),
+                                letterSpacing = (-.036f).em, lineHeight = 1.12.em,
+                                fontWeight = FontWeight.Medium, color = colors.onSurface, maxLines = 1
+                            )
+                            Text("度", Modifier.alignByBaseline().padding(start = 5.dp), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    Text(
+                        date.orEmpty(), Modifier.widthIn(max = side * .63f),
+                        maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
     }

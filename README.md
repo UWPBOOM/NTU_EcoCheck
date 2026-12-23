@@ -1,14 +1,20 @@
-# NTU 电费查询 · EcoCheck 2.0.1
+# NTU 电费查询 · EcoCheck 2.1.0
 
 南通大学宿舍剩余电量查询工具，支持 Android 8.0 及以上版本。统一身份认证和多因子验证在可见的学校网页中完成。
 
-## 安装 2.0.1 正式版
+## 2.1.0 的操作变化
 
-[下载 Android 正式版 APK](https://github.com/UWPBOOM/NTU_EcoCheck/releases/download/v2.0.1/NTU-EcoCheck-2.0.1-release.apk) · [查看更新说明和 SHA-256 校验值](https://github.com/UWPBOOM/NTU_EcoCheck/releases/tag/v2.0.1)
+- 「查询记录」从首页右上角的图标展开。点返回箭头或使用系统返回手势，页面会收回图标的位置，首页保留原来的滚动位置。
+- 「选择宿舍」从按钮展开。选好校区或楼栋后，对应名称会移动到上方路径栏。点名称可回到那一级，继续之前的搜索和浏览。选好房间后，面板收回首页的宿舍行。
+- 支持预测性返回的设备可边滑动边预览上一级，撤回手势继续当前操作。界面动效跟随系统动画时长设置。
 
-**从 1.0.0 或开发调试版升级时，请先保存需要的查询记录，再卸载旧版。** 2.0.1 使用新签名，无法直接覆盖安装。卸载会清除原应用的本地查询记录、宿舍、凭据和登录状态。独立预览版使用另一个包名，可单独保留或移除。
+## 安装与升级
 
-正式包文件名为 `NTU-EcoCheck-2.0.1-release.apk`，版本代码为 3，应用包名仍为 `com.ntu.electricity`。后续使用同一新密钥签名且版本代码递增的正式版本可覆盖升级。
+[查看 GitHub 上已发布的安装包和校验值](https://github.com/UWPBOOM/NTU_EcoCheck/releases/latest)
+
+**已安装 2.0.1 正式版的用户可直接安装 `NTU-EcoCheck-2.1.0-release.apk`，无需卸载。** 2.1.0 沿用 2.0.1 的签名和应用包名 `com.ntu.electricity`，版本代码为 4。
+
+从 1.0.0 或开发调试版升级时，由于签名不同，请先保存需要的查询记录，再卸载旧版。卸载会清除原应用的本地查询记录、宿舍、凭据和登录状态。独立预览版使用另一个包名，可与正式版共存。
 
 <p>
   <img src="docs/screenshots/home.png" width="31%" alt="浅色首页和最近七次读数">
@@ -55,8 +61,8 @@
 ## Windows 快速使用
 
 - 已配置本地 `EcoVerify36` 模拟器的这台电脑上，可双击 `Start-EcoCheck.cmd`。它只打开指定模拟器和已安装的开发版，不重装、不清空数据。模拟器配置为 6 核、6144 MB 内存、硬件图形加速，以及外接键盘与软键盘同时可用。
-- 双击 `Build-EcoCheck.cmd` 可运行单元测试并生成 `dist/NTU-EcoCheck-2.0.1-preview.apk`。脚本优先使用本机项目内已配置的工具，其他机器需先配置下方的开发环境。工具和模拟器数据未随源码分发。
-- 正式版先运行 `Build-EcoCheck.cmd :app:testDebugUnitTest :app:assembleRelease`，再运行 `Sign-EcoCheck.cmd`。脚本会检查包名、版本、对齐和新签名证书指纹，生成 `dist/NTU-EcoCheck-2.0.1-release.apk`。项目根目录旧的 `.jks` 和 `app/release` 中的旧包均不参与新签名。
+- 双击 `Build-EcoCheck.cmd` 可运行单元测试并生成 `dist/NTU-EcoCheck-2.1.0-preview.apk`。脚本优先使用本机项目内已配置的工具，其他机器需先配置下方的开发环境。工具和模拟器数据未随源码分发。
+- 正式版先运行 `Build-EcoCheck.cmd :app:testDebugUnitTest :app:assembleRelease`，再运行 `Sign-EcoCheck.cmd`。脚本会检查包名、版本、对齐和签名证书指纹，生成 `dist/NTU-EcoCheck-2.1.0-release.apk`。项目根目录旧的 `.jks` 和 `app/release` 中的旧包均不参与签名。
 
 ### 签名备份
 
@@ -82,8 +88,19 @@ adb -s emulator-5592 install -r app/build/outputs/apk/androidTest/debug/app-debu
 adb -s emulator-5592 shell am instrument -w com.ntu.electricity.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
+### 逐帧检查动效
+
+安装上述测试包后，可单独运行下面的用例。它使用本地示例记录，按每帧 16 毫秒推进 Compose 时钟，依次展示选宿舍、打开记录、筛选当前宿舍和返回首页。常规测试不会保存这些画面。
+
+```sh
+adb -s emulator-5592 shell am instrument -w -e captureMotion true -e class "com.ntu.electricity.HomeFlowTest#pickingARoomAndReturningFromHistoryKeepsTheLastReading" com.ntu.electricity.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+测试完成后可以在 Android Studio 的 Device Explorer 中打开调试包的 `cache/motion-*.png`。这些帧适合检查文字轨迹和层级交接。判断实际流畅度时，请在关闭截图采集的情况下运行预览版或正式版。
+
 ### 维护入口
 
+- `ui/components/ContainerMotion.kt` 管理首页入口、面板展开和返回手势。`ui/screens/RoomPicker.kt` 管理选择层级、共享文字和各层的搜索及滚动状态。
 - `portal/PortalPolicy.kt` 和 `portal/PortalClient.kt` 管理允许的主页面、HTTPS 跳转、暂停和错误处理。
 - `data/local/LoginVault.kt` 负责加密、迁移和删除。只在统一认证的指定 HTTPS 登录地址和缴费服务匹配时，`portal/SchoolAutofill.kt` 与 `app/src/main/assets/login-fill.js` 通过单次网页消息通道填入可见的密码表单。
 - `ui/screens/PortalScreen.kt` 用原生全高容器承载 WebView，确保学校使用视口高度布局的验证控件有显示空间。

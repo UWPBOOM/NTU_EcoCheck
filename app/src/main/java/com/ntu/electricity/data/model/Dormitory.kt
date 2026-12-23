@@ -20,11 +20,17 @@ data class QueryTarget(
 class RoomCatalog(private val campuses: Map<String, CampusData>) {
     val campusNames = campuses.keys.toList()
 
-    fun buildings(campus: String): List<String> =
-        sorted(campuses[campus]?.buildings?.keys.orEmpty())
+    // The catalog is loaded off the UI thread. Do the sorting here, before the
+    // first frame of a picker transition, and reuse the lists on the way back.
+    private val buildingNames = campuses.mapValues { (_, campus) -> sorted(campus.buildings.keys) }
+    private val roomNames = campuses.mapValues { (_, campus) ->
+        campus.buildings.mapValues { (_, building) -> sorted(building.rooms.keys) }
+    }
+
+    fun buildings(campus: String): List<String> = buildingNames[campus].orEmpty()
 
     fun rooms(campus: String, building: String): List<String> =
-        sorted(campuses[campus]?.buildings?.get(building)?.rooms?.keys.orEmpty())
+        roomNames[campus]?.get(building).orEmpty()
 
     fun resolve(dormitory: Dormitory): QueryTarget? {
         val campus = campuses[dormitory.campus] ?: return null
@@ -34,9 +40,10 @@ class RoomCatalog(private val campuses: Map<String, CampusData>) {
         return QueryTarget(dormitory, campus.id, building.id, roomId)
     }
 
-    private fun sorted(names: Set<String>) = names.sortedWith(
-        compareBy({ number.find(it)?.value?.toIntOrNull() ?: Int.MAX_VALUE }, { it })
-    )
+    private fun sorted(names: Set<String>) = names
+        .map { it to (number.find(it)?.value?.toIntOrNull() ?: Int.MAX_VALUE) }
+        .sortedWith(compareBy({ it.second }, { it.first }))
+        .map { it.first }
 
     companion object {
         private val number = Regex("""\d+""")
