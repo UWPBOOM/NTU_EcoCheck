@@ -25,8 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "ntu_ecocheck.db"
-                ).fallbackToDestructiveMigration()
-                    .build().also { INSTANCE = it }
+                ).build().also { INSTANCE = it }
             }
         }
     }

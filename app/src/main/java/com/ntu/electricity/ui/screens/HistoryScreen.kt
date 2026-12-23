@@ -1,191 +1,192 @@
 package com.ntu.electricity.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ntu.electricity.data.local.entity.QueryHistoryEntity
-import com.ntu.electricity.viewmodel.HistoryViewModel
+import com.ntu.electricity.data.model.Dormitory
+import com.ntu.electricity.ui.components.ActionIcon
+import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HistoryScreen(
-    viewModel: HistoryViewModel,
+    history: List<QueryHistoryEntity>,
+    current: Dormitory?,
+    onClear: () -> Unit,
     onBack: () -> Unit
 ) {
-    val history by viewModel.history.collectAsState()
-    var showClearDialog by remember { mutableStateOf(false) }
-
-    // Clear confirmation dialog
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = { Text("确认清空") },
-            text = { Text("确定要清空所有查询历史吗？此操作不可撤销。") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.clearHistory()
-                        showClearDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
-                ) { Text("清空") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) { Text("取消") }
-            }
-        )
+    var onlyCurrent by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val displayed = remember(history, current, onlyCurrent) {
+        val records = if (onlyCurrent && current != null) history.filter(current::matches) else history
+        records.groupBy { it.date }
     }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "查询历史",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                },
-                actions = {
-                    if (history.isNotEmpty()) {
-                        TextButton(onClick = { showClearDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteSweep,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "清空",
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") }
+            Text("查询记录", Modifier.weight(1f).padding(start = 9.dp), style = MaterialTheme.typography.headlineMedium)
+            if (history.isNotEmpty()) ActionIcon(Icons.Outlined.DeleteSweep, "清空全部记录") { confirming = true }
         }
-    ) { padding ->
-        if (history.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
+        if (current != null && history.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
             ) {
-                Text(
-                    text = "暂无查询记录",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                listOf("全部宿舍", "当前宿舍").forEachIndexed { i, label ->
+                    ToggleButton(
+                        checked = onlyCurrent == (i == 1),
+                        onCheckedChange = { onlyCurrent = i == 1 },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            else ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    ) { Text(label) }
+                }
+            }
+        }
+        if (displayed.isEmpty()) {
+            Column(
+                Modifier.fillMaxSize().padding(bottom = 84.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    Modifier.size(100.dp).background(colors.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.History, null, Modifier.size(46.dp), tint = colors.onSecondaryContainer)
+                }
+                Spacer(Modifier.height(24.dp))
+                Text(if (onlyCurrent) "这间宿舍还没有记录" else "还没有查询记录", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                Text("成功查询的电量会保存在本机", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
         } else {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp, top = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
             ) {
-                item { Spacer(modifier = Modifier.height(4.dp)) }
-                items(history) { record ->
-                    HistoryCard(record = record)
+                displayed.forEach { (date, records) ->
+                    item(key = "date-" + date) {
+                        Text(
+                            dateLabel(date), Modifier.padding(start = 4.dp, top = 18.dp, bottom = 9.dp),
+                            style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant
+                        )
+                    }
+                    itemsIndexed(records, key = { _, record -> record.id }) { index, record ->
+                        val stacked = LocalDensity.current.fontScale > 1.2f || record.electricity.length > 10
+                        val energy: @Composable () -> Unit = {
+                            Text(
+                                record.electricity + " 度",
+                                fontWeight = FontWeight.Medium, fontSize = 20.sp, color = colors.primary
+                            )
+                        }
+                        SegmentedListItem(
+                            shapes = ListItemDefaults.segmentedShapes(index, records.size),
+                            colors = ListItemDefaults.segmentedColors(containerColor = colors.surfaceContainerLow),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                            supportingContent = {
+                                Text(record.campus + "   " + record.time, style = MaterialTheme.typography.bodySmall)
+                            },
+                            trailingContent = if (stacked) null else energy
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (stacked) energy()
+                                Text(record.building + " · " + record.room, style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
+                    }
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("清空全部记录？") },
+            text = { Text("将删除本机所有宿舍的 " + history.size + " 条查询记录，删除后无法恢复。") },
+            confirmButton = {
+                TextButton(onClick = { confirming = false; onClear() }) { Text("全部清空", color = colors.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("取消") } }
+        )
+    }
+}
+
+private fun dateLabel(date: String): String {
+    val today = LocalDate.now()
+    return when (date) {
+        today.toString() -> "今天"
+        today.minusDays(1).toString() -> "昨天"
+        else -> date.replace('-', '/')
     }
 }
 
 @Composable
-private fun HistoryCard(record: QueryHistoryEntity) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+fun ReadingChart(records: List<QueryHistoryEntity>) {
+    val values = remember(records) { records.mapNotNull { it.electricity.toDoubleOrNull()?.takeIf(Double::isFinite) } }
+    if (values.size < 2 || values.size != records.size) return
+    val min = values.min()
+    val max = values.max()
+    val colors = MaterialTheme.colorScheme
+    val label = "按查询顺序的剩余电量，单位为度。" + records.joinToString("，") { it.electricity }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("电量变化", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text("最近 " + records.size + " 次 · 度", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        Canvas(Modifier.fillMaxWidth().height(72.dp).semantics { contentDescription = label }) {
+            val pad = 7.dp.toPx()
+            val points = values.mapIndexed { index, value ->
+                val y = if (min == max) .5f else ((max - value) / (max - min)).toFloat()
+                Offset(pad + index * (size.width - 2 * pad) / values.lastIndex, pad + y * (size.height - 2 * pad))
+            }
+            val path = Path().apply {
+                moveTo(points.first().x, points.first().y)
+                points.drop(1).forEach { lineTo(it.x, it.y) }
+            }
+            points.forEach { p ->
+                drawLine(colors.outlineVariant, p, Offset(p.x, size.height), 1.dp.toPx())
+            }
+            drawPath(path, colors.primary, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            points.forEachIndexed { i, p ->
+                drawCircle(colors.primary, if (i == points.lastIndex) 6.dp.toPx() else 4.dp.toPx(), p)
+                drawCircle(colors.surface, 2.dp.toPx(), p)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(records.first(), records.last()).forEachIndexed { i, record ->
                 Text(
-                    text = "${record.campus} ${record.building} ${record.room}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "${record.date}  ${record.time}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    record.date.drop(5).replace('-', '/') + "  " + record.time.take(5) + "  " + record.electricity,
+                    Modifier.weight(1f), textAlign = if (i == 0) TextAlign.Start else TextAlign.End,
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
             }
-            Text(
-                text = "${record.electricity} 度",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
         }
     }
 }

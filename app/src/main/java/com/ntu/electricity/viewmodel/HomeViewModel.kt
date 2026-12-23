@@ -1,169 +1,144 @@
 package com.ntu.electricity.viewmodel
 
 import android.app.Application
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ntu.electricity.EcoCheckApplication
-import com.ntu.electricity.repository.EcoRepository
+import com.ntu.electricity.data.local.LoginStatus
+import com.ntu.electricity.data.local.UserPreferences
+import com.ntu.electricity.data.local.dao.QueryHistoryDao
+import com.ntu.electricity.data.local.entity.QueryHistoryEntity
+import com.ntu.electricity.data.model.Dormitory
+import com.ntu.electricity.data.model.QueryTarget
+import com.ntu.electricity.data.model.RoomCatalog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
-class HomeViewModel(application: Application) : AndroidViewModel(application) {
+data class HomeState(
+    val catalog: RoomCatalog? = null,
+    val catalogFailed: Boolean = false,
+    val selected: QueryTarget? = null,
+    val activeQuery: QueryTarget? = null,
+    val history: List<QueryHistoryEntity> = emptyList(),
+    val colorIndex: Int = 0,
+    val message: String? = null
+)
 
-    private val app = application as EcoCheckApplication
-    private val repository = EcoRepository(
-        queryHistoryDao = app.database.queryHistoryDao(),
-        userPreferences = app.userPreferences,
-        httpClient = app.httpClient,
-        roomDataLoader = app.roomDataLoader
+class HomeViewModel internal constructor(
+    application: Application,
+    private val prefs: UserPreferences,
+    private val historyDao: QueryHistoryDao
+) : AndroidViewModel(application) {
+    constructor(application: Application) : this(
+        application, (application as EcoCheckApplication).preferences, application.database.queryHistoryDao()
     )
 
-    private val _studentId = MutableStateFlow("")
-    val studentId: StateFlow<String> = _studentId.asStateFlow()
-
-    private val _password = MutableStateFlow("")
-    val password: StateFlow<String> = _password.asStateFlow()
-
-    private val _selectedCampus = MutableStateFlow("")
-    val selectedCampus: StateFlow<String> = _selectedCampus.asStateFlow()
-
-    private val _selectedBuilding = MutableStateFlow("")
-    val selectedBuilding: StateFlow<String> = _selectedBuilding.asStateFlow()
-
-    private val _selectedRoom = MutableStateFlow("")
-    val selectedRoom: StateFlow<String> = _selectedRoom.asStateFlow()
-
-    private val _rememberSelection = MutableStateFlow(true)
-    val rememberSelection: StateFlow<Boolean> = _rememberSelection.asStateFlow()
-
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _queryResult = MutableStateFlow<QueryResultUi?>(null)
-    val queryResult: StateFlow<QueryResultUi?> = _queryResult.asStateFlow()
-
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
-
-    private val campusNames = repository.getCampusNames()
+    private val mutableState = MutableStateFlow(HomeState(colorIndex = prefs.colorIndex))
+    val state = mutableState.asStateFlow()
+    val loginVault = prefs.loginVault
 
     init {
-        loadSavedConfig()
+        viewModelScope.launch {
+            loginVault.initialize()
+            if (loginVault.status.value == LoginStatus.UNAVAILABLE) {
+                showMessage("自动填充需要重新设置，可在学校网页手动登录")
+            }
+        }
+        loadRooms()
+        viewModelScope.launch {
+            historyDao.getAllHistory()
+                .catch { showMessage("暂时无法读取本机的查询记录") }
+                .collect { records -> mutableState.update { it.copy(history = records) } }
+        }
     }
 
-    private fun loadSavedConfig() {
-        val config = repository.getUserConfig()
-        config.logCurrentState()
-        _studentId.value = config.studentId
-        _password.value = config.password
-        _rememberSelection.value = config.rememberSelection
-        // Always load saved selections
-        _selectedCampus.value = config.campus
-        _selectedBuilding.value = config.building
-        _selectedRoom.value = config.room
-        Log.d("HomeVM", "loadSavedConfig: sid=${_studentId.value}, campus=${_selectedCampus.value}")
+    fun loadRooms() {
+        mutableState.update { it.copy(catalogFailed = false) }
+        viewModelScope.launch {
+            try {
+                val catalog = withContext(Dispatchers.IO) {
+                    getApplication<Application>().assets.open("ntu_electricity_rooms.json").bufferedReader().use {
+                        RoomCatalog.parse(it.readText())
+                    }
+                }
+                val selected = catalog.resolve(prefs.dormitory)
+                mutableState.update { it.copy(catalog = catalog, selected = selected) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                mutableState.update { it.copy(catalogFailed = true) }
+            }
+        }
     }
 
-    fun getCampusNames(): List<String> = campusNames
-
-    fun getCampusId(campus: String): String? = repository.getCampusId(campus)
-    fun getBuildingId(campus: String, building: String): String? = repository.getBuildingId(campus, building)
-    fun getRoomId(campus: String, building: String, room: String): String? = repository.getRoomId(campus, building, room)
-
-    fun getBuildingNames(): List<String> {
-        return if (_selectedCampus.value.isNotEmpty()) {
-            repository.getBuildingNames(_selectedCampus.value)
-        } else emptyList()
+    fun selectRoom(dormitory: Dormitory) {
+        val target = state.value.catalog?.resolve(dormitory)
+            ?: return showMessage("找不到这间宿舍，请重新选择")
+        prefs.dormitory = dormitory
+        mutableState.update { it.copy(selected = target) }
     }
 
-    fun getRoomNames(): List<String> {
-        return if (_selectedCampus.value.isNotEmpty() && _selectedBuilding.value.isNotEmpty()) {
-            repository.getRoomNames(_selectedCampus.value, _selectedBuilding.value)
-        } else emptyList()
-    }
-
-    fun onStudentIdChange(value: String) { _studentId.value = value }
-    fun onPasswordChange(value: String) { _password.value = value }
-    fun onRememberSelectionChange(value: Boolean) { _rememberSelection.value = value }
-
-    fun onCampusSelected(campus: String) {
-        _selectedCampus.value = campus
-        _selectedBuilding.value = ""
-        _selectedRoom.value = ""
-    }
-
-    fun onBuildingSelected(building: String) {
-        _selectedBuilding.value = building
-        _selectedRoom.value = ""
-    }
-
-    fun onRoomSelected(room: String) {
-        _selectedRoom.value = room
-    }
-
-    fun saveConfig(sid: String, pwd: String, campus: String, building: String, room: String, remember: Boolean) {
-        repository.saveUserConfig(sid, pwd, campus, building, room, remember)
+    fun setColor(index: Int) {
+        prefs.colorIndex = index
+        mutableState.update { it.copy(colorIndex = index) }
     }
 
     fun query() {
-        val sid = _studentId.value.trim()
-        val pwd = _password.value.trim()
-        val campus = _selectedCampus.value
-        val building = _selectedBuilding.value
-        val room = _selectedRoom.value
+        val target = state.value.selected ?: return
+        mutableState.update { it.copy(activeQuery = target, message = null) }
+    }
 
-        if (sid.isEmpty() || pwd.isEmpty() || campus.isEmpty() || building.isEmpty() || room.isEmpty()) {
-            _errorMessage.value = "请填写完整信息"
-            return
-        }
+    fun cancelQuery() {
+        mutableState.update { it.copy(activeQuery = null) }
+    }
 
-        val campusId = repository.getCampusId(campus)
-        val buildingId = repository.getBuildingId(campus, building)
-        val roomId = repository.getRoomId(campus, building, room)
-
-        if (campusId == null || buildingId == null || roomId == null) {
-            _errorMessage.value = "服务器繁忙，请稍后再试"
-            return
-        }
-
-        _isLoading.value = true
-        _queryResult.value = null
-        _errorMessage.value = null
-
+    // Consume the active request before leaving the WebView or doing asynchronous I/O.
+    fun onBalance(value: String) {
+        val room = state.value.activeQuery?.dormitory ?: return
+        cancelQuery()
+        val now = LocalDateTime.now()
+        val record = QueryHistoryEntity(
+            date = now.toLocalDate().toString(),
+            time = now.format(DateTimeFormatter.ofPattern("HH:mm:ss")),
+            electricity = value,
+            campus = room.campus,
+            building = room.building,
+            room = room.room
+        )
         viewModelScope.launch {
             try {
-                val result = repository.queryElectricity(sid, pwd, campusId, buildingId, roomId)
-                _queryResult.value = QueryResultUi(
-                    date = result.date,
-                    time = result.time,
-                    electricity = result.electricity
-                )
-                repository.saveQueryHistory(result, campus, building, room)
-            } catch (e: Exception) {
-                _errorMessage.value = "错误: ${e.javaClass.simpleName}: ${e.message}"
-            } finally {
-                _isLoading.value = false
+                historyDao.insert(record)
+                showMessage("已更新电量")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showMessage("剩余 " + value + " 度，本次结果未能保存")
             }
         }
-
-        // Always save config immediately (not dependent on query success)
-        Log.d("HomeVM", "Saving config: sid=$sid, campus=$campus, remember=${_rememberSelection.value}")
-        repository.saveUserConfig(
-            sid, pwd, campus, building, room,
-            _rememberSelection.value
-        )
     }
 
-    fun clearError() {
-        _errorMessage.value = null
+    fun clearHistory() {
+        viewModelScope.launch {
+            try {
+                historyDao.deleteAll()
+                showMessage("已清空查询记录")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showMessage("清空失败，请稍后重试")
+            }
+        }
+    }
+
+    fun showMessage(message: String?) {
+        mutableState.update { it.copy(message = message) }
     }
 }
-
-data class QueryResultUi(
-    val date: String,
-    val time: String,
-    val electricity: String
-)

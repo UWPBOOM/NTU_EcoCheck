@@ -2,75 +2,30 @@ package com.ntu.electricity.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Log
+import androidx.core.content.edit
+import com.ntu.electricity.data.model.Dormitory
 
-private const val TAG = "UserPrefs"
+class UserPreferences internal constructor(
+    private val prefs: SharedPreferences,
+    val loginVault: LoginVault = LoginVault(prefs)
+) {
+    constructor(context: Context) : this(context.getSharedPreferences("ntu_ecocheck_config", Context.MODE_PRIVATE))
 
-class UserPreferences(context: Context) {
-
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences("ntu_ecocheck_config", Context.MODE_PRIVATE)
-
-    var studentId: String
-        get() = prefs.getString(KEY_STUDENT_ID, "") ?: ""
-        set(value) { prefs.edit().putString(KEY_STUDENT_ID, value).apply() }
-
-    var password: String
-        get() = prefs.getString(KEY_PASSWORD, "") ?: ""
-        set(value) { prefs.edit().putString(KEY_PASSWORD, value).apply() }
-
-    var campus: String
-        get() = prefs.getString(KEY_CAMPUS, "") ?: ""
-        set(value) { prefs.edit().putString(KEY_CAMPUS, value).apply() }
-
-    var building: String
-        get() = prefs.getString(KEY_BUILDING, "") ?: ""
-        set(value) { prefs.edit().putString(KEY_BUILDING, value).apply() }
-
-    var room: String
-        get() = prefs.getString(KEY_ROOM, "") ?: ""
-        set(value) { prefs.edit().putString(KEY_ROOM, value).apply() }
-
-    var rememberSelection: Boolean
-        get() = prefs.getBoolean(KEY_REMEMBER, true)
-        set(value) { prefs.edit().putBoolean(KEY_REMEMBER, value).apply() }
+    var dormitory: Dormitory
+        get() = Dormitory(
+            prefs.getString("campus", "").orEmpty(),
+            prefs.getString("building", "").orEmpty(),
+            prefs.getString("room", "").orEmpty()
+        )
+        set(value) {
+            prefs.edit {
+                putString("campus", value.campus)
+                putString("building", value.building)
+                putString("room", value.room)
+            }
+        }
 
     var colorIndex: Int
-        get() = prefs.getInt(KEY_COLOR_INDEX, 0)
-        set(value) { prefs.edit().putInt(KEY_COLOR_INDEX, value).apply() }
-
-    fun saveAll(
-        studentId: String,
-        password: String,
-        campus: String,
-        building: String,
-        room: String,
-        rememberSelection: Boolean
-    ) {
-        Log.d(TAG, "saveAll: sid=$studentId, campus=$campus, building=$building, room=$room, remember=$rememberSelection")
-        prefs.edit()
-            .putString(KEY_STUDENT_ID, studentId)
-            .putString(KEY_PASSWORD, password)
-            .putString(KEY_CAMPUS, campus)
-            .putString(KEY_BUILDING, building)
-            .putString(KEY_ROOM, room)
-            .putBoolean(KEY_REMEMBER, rememberSelection)
-            .apply()
-        // Verify
-        Log.d(TAG, "saveAll verify: sid=${this.studentId}, campus=${this.campus}, remember=${this.rememberSelection}")
-    }
-
-    fun logCurrentState() {
-        Log.d(TAG, "Current state: sid=$studentId, pwd=${password.take(2)}**, campus=$campus, building=$building, room=$room, remember=$rememberSelection")
-    }
-
-    companion object {
-        private const val KEY_STUDENT_ID = "student_id"
-        private const val KEY_PASSWORD = "password"
-        private const val KEY_CAMPUS = "campus"
-        private const val KEY_BUILDING = "building"
-        private const val KEY_ROOM = "room"
-        private const val KEY_REMEMBER = "remember_selection"
-        private const val KEY_COLOR_INDEX = "color_index"
-    }
+        get() = prefs.getInt("color_index", 6)
+        set(value) { prefs.edit { putInt("color_index", value) } }
 }

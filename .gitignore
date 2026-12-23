@@ -1,5 +1,7 @@
 *.iml
 .gradle
+/.kotlin/
+/.qwen/
 /local.properties
 /.idea
 .DS_Store
@@ -10,6 +12,14 @@
 local.properties
 /app/build
 /app/release
+/dist/
 *.apk
 *.ap_
 *.aab
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.dpapi
+*.pepk
+keystore.properties

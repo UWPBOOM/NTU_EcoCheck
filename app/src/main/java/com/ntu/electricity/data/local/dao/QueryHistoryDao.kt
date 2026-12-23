@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface QueryHistoryDao {
-    @Query("SELECT * FROM query_history ORDER BY timestamp DESC")
+    @Query("SELECT * FROM query_history ORDER BY timestamp DESC, id DESC")
     fun getAllHistory(): Flow<List<QueryHistoryEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
