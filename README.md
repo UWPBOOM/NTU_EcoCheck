@@ -1,3 +1,10 @@
+> [!WARNING]
+> **NTU EcoCheck 独立版已过时，宿舍电量查询已合并到 [NTU 课程表](https://github.com/UWPBOOM/NtuSchedule)。**
+>
+> 从 NTU 课程表 2.1.0 起，打开首页的 **☰ → 宿舍电量**，即可查询剩余电量、切换宿舍和查看历史记录。[下载最新版](https://github.com/UWPBOOM/NtuSchedule/releases/latest) · [查看使用指南](https://github.com/UWPBOOM/NtuSchedule/blob/master/docs/USAGE.md#宿舍电量)
+>
+> 两个应用可以同时安装。独立版的宿舍选择、账号和查询记录不会自动迁移。请在 NTU 课程表中重新选择宿舍并登录。卸载独立版前，请先保存需要的历史记录。
+
 # NTU 电费查询 · EcoCheck 2.1.0
 
 南通大学宿舍剩余电量查询工具，支持 Android 8.0 及以上版本。统一身份认证和多因子验证在可见的学校网页中完成。
@@ -8,9 +15,9 @@
 - 「选择宿舍」从按钮展开。选好校区或楼栋后，对应名称会移动到上方路径栏。点名称可回到那一级，继续之前的搜索和浏览。选好房间后，面板收回首页的宿舍行。
 - 支持预测性返回的设备可边滑动边预览上一级，撤回手势继续当前操作。界面动效跟随系统动画时长设置。
 
-## 安装与升级
+## 独立版安装与升级（历史说明）
 
-[查看 GitHub 上已发布的安装包和校验值](https://github.com/UWPBOOM/NTU_EcoCheck/releases/latest)
+[查看独立版历史安装包和校验值](https://github.com/UWPBOOM/NTU_EcoCheck/releases/latest)
 
 **已安装 2.0.1 正式版的用户可直接安装 `NTU-EcoCheck-2.1.0-release.apk`，无需卸载。** 2.1.0 沿用 2.0.1 的签名和应用包名 `com.ntu.electricity`，版本代码为 4。
 
